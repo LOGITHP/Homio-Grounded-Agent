@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: homio-agent
+    runtime: docker
+    plan: free
+    region: oregon
+    healthCheckPath: /health
+    envVars:
+      - key: APP_MODE
+        value: demo
+      - key: SEARCH_PROVIDER
+        value: duckduckgo
+      - key: STRICT_BLOCK_ON_UNGROUNDED
+        value: "true"
+      - key: ENABLE_AUDITOR_REVISION
+        value: "true"

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Homio Agent — Grounded Multi-Agent Research & Citation Auditor</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">HG</div>
+        <div>
+          <h1 class="brand-title">Homio Agent</h1>
+          <p class="brand-sub">Schema-Gated Multi-Agent Research &amp; Grounding Auditor</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="mode-switch" role="group" aria-label="Execution Mode">
+          <button type="button" class="mode-btn active" data-mode="demo" id="modeDemoBtn">
+            Deterministic Demo
+          </button>
+          <button type="button" class="mode-btn" data-mode="live" id="modeLiveBtn">
+            Live LLM + Search
+          </button>
+        </div>
+        <a class="doc-link" href="/docs" target="_blank" rel="noopener">OpenAPI Docs</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Control Deck -->
+    <section class="control-deck" aria-label="Research Configuration">
+      <div class="topic-row">
+        <span class="row-label">Sample Topics</span>
+        <div class="topic-chips" id="topicChips"></div>
+      </div>
+
+      <form id="runForm" class="query-form">
+        <div class="query-input-wrap">
+          <label for="questionInput" class="sr-only">Technical or policy question</label>
+          <input
+            id="questionInput"
+            type="text"
+            required
+            minlength="6"
+            placeholder="Ask a technical or policy question..."
+          />
+        </div>
+
+        <div class="scenario-wrap" id="demoScenarioWrap">
+          <label for="scenarioSelect" class="inline-label">Scenario</label>
+          <select id="scenarioSelect">
+            <option value="clean">Clean Grounded Run</option>
+            <option value="fault_recovery">Fault Recovery (Schema Retry + Revision)</option>
+            <option value="ungrounded_block">Ungrounded Block Gate (All 4 Statuses)</option>
+          </select>
+        </div>
+
+        <button type="submit" id="runBtn" class="primary-btn">
+          Run Grounded Research
+        </button>
+      </form>
+
+      <details class="advanced-drawer" id="advancedDrawer">
+        <summary>Budgets, Grounding Thresholds &amp; Live LLM Endpoint (Ollama / Free-Tier)</summary>
+        <div class="advanced-grid">
+          <div class="field-group">
+            <label for="maxTasksInput">Max Planner Sub-Tasks</label>
+            <input id="maxTasksInput" type="number" min="1" max="6" value="4" />
+          </div>
+          <div class="field-group">
+            <label for="lexThreshInput">Lexical Overlap Threshold</label>
+            <input id="lexThreshInput" type="number" min="0" max="1" step="0.02" value="0.22" />
+          </div>
+          <div class="field-group">
+            <label for="semThreshInput">Semantic Overlap Threshold</label>
+            <input id="semThreshInput" type="number" min="0" max="1" step="0.02" value="0.28" />
+          </div>
+          <div class="field-group checkbox-group">
+            <label><input type="checkbox" id="strictBlockInput" checked /> Strict Block on Ungrounded</label>
+            <label><input type="checkbox" id="enableRevisionInput" checked /> Enable Auditor Revision Loop</label>
+          </div>
+        </div>
+
+        <div class="live-llm-grid" id="liveLlmFields">
+          <div class="field-group">
+            <label for="presetSelect">Provider Preset</label>
+            <select id="presetSelect"></select>
+          </div>
+          <div class="field-group">
+            <label for="llmBaseUrlInput">LLM Base URL (OpenAI-compatible)</label>
+            <input id="llmBaseUrlInput" type="url" value="http://localhost:11434/v1" />
+          </div>
+          <div class="field-group">
+            <label for="llmModelInput">Model Name</label>
+            <input id="llmModelInput" type="text" value="llama3.2" />
+          </div>
+          <div class="field-group">
+            <label for="llmApiKeyInput">API Key (optional for Ollama)</label>
+            <input id="llmApiKeyInput" type="password" placeholder="ollama" />
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- Telemetry KPI Strip -->
+    <section class="kpi-strip" aria-label="Run Observability Metrics">
+      <article class="kpi-card">
+        <div class="kpi-label">Grounding Gate</div>
+        <div class="kpi-value-row">
+          <span class="gate-badge neutral" id="gateBadge">IDLE</span>
+          <span class="kpi-sub" id="groundingRateText">—</span>
+        </div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">Tool Calls / Token Budget</div>
+        <div class="kpi-value" id="budgetValue">0 / 16 calls · 0 / 16,000 tok</div>
+        <div class="progress-track"><div class="progress-fill" id="budgetBar"></div></div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">Cache Hit Rate</div>
+        <div class="kpi-value" id="cacheHitValue">0.0%</div>
+        <div class="kpi-sub" id="cacheDetailText">0 hits / 0 lookups</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">Source &amp; Quote Deduplication</div>
+        <div class="kpi-value" id="dedupValue">0 canonical sources</div>
+        <div class="kpi-sub" id="dedupDetailText">0 duplicate URLs · 0 duplicate quotes</div>
+      </article>
+    </section>
+
+    <!-- Main 2-Column Observability Grid -->
+    <section class="main-grid">
+      <!-- Left Column: Task Pipeline & Shared Memory -->
+      <aside class="left-rail">
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Execution Pipeline</h2>
+            <span class="mono-tag" id="runDurationTag">0 ms</span>
+          </div>
+          <div class="pipeline-list" id="pipelineList">
+            <div class="empty-state">Select a topic or enter a question and run the pipeline to inspect live agent stages.</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Canonical Shared Memory</h2>
+            <span class="mono-tag" id="sourceCountTag">0 sources</span>
+          </div>
+          <div class="sources-list" id="sourcesList">
+            <div class="empty-state">Verified canonical URLs ([S1]..[Sn]) and deduplicated quotes will appear here.</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Column: Report, Sentence Auditor & Trace -->
+      <section class="right-stage">
+        <div class="panel full-height">
+          <div class="panel-header tabs-header">
+            <div class="tab-bar" role="tablist">
+              <button type="button" class="tab-btn active" data-tab="reportTab" role="tab">
+                Audited Report &amp; Sentence Scores
+              </button>
+              <button type="button" class="tab-btn" data-tab="traceTab" role="tab">
+                Execution Trace &amp; Schema Gate
+              </button>
+              <button type="button" class="tab-btn" data-tab="spendTab" role="tab">
+                Per-Agent Spend
+              </button>
+            </div>
+            <button type="button" id="downloadTraceBtn" class="secondary-btn" disabled>
+              Export Trace JSON
+            </button>
+          </div>
+
+          <!-- Tab 1: Audited Report & Per-Sentence Verification -->
+          <div class="tab-pane active" id="reportTab">
+            <div class="audit-legend" id="auditCountsBar">
+              <span class="pill ok">ok: 0</span>
+              <span class="pill uncited">uncited: 0</span>
+              <span class="pill unknown_id">unknown_id: 0</span>
+              <span class="pill unsupported">unsupported: 0</span>
+            </div>
+
+            <div class="report-split">
+              <div class="sentences-stream" id="sentencesStream">
+                <div class="empty-state">
+                  Every synthesized sentence is verified for inline [S#] citations, valid source IDs,
+                  and lexical + semantic overlap against Shared Memory quotes before delivery.
+                </div>
+              </div>
+
+              <div class="inspector-drawer" id="sentenceInspector">
+                <h3>Sentence Forensic Inspector</h3>
+                <p class="inspector-hint">Click any audited sentence to inspect overlap scores, cited source IDs, and matched verbatim quote.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Execution Trace & Schema Gate -->
+          <div class="tab-pane" id="traceTab">
+            <div class="schema-gate-box" id="schemaGateBox"></div>
+            <div class="trace-timeline" id="traceTimeline">
+              <div class="empty-state">Run trace events will stream here in chronological order.</div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Per-Agent Spend -->
+          <div class="tab-pane" id="spendTab">
+            <div class="table-wrap">
+              <table class="spend-table">
+                <thead>
+                  <tr>
+                    <th>Agent ID</th>
+                    <th>Role</th>
+                    <th>Tool Calls</th>
+                    <th>Prompt Tokens</th>
+                    <th>Completion Tokens</th>
+                    <th>Total Tokens</th>
+                  </tr>
+                </thead>
+                <tbody id="spendTableBody">
+                  <tr><td colspan="6" class="empty-cell">No execution telemetry yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

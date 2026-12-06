@@ -1,0 +1,29 @@
+# Python & virtualenvs
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+
+# Demo video & screen recording workspace (kept local, excluded from GitHub)
+demo_media/
+*.mp4
+*.webm
+*.mov
+*.wav
+*.mp3
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
