@@ -307,8 +307,8 @@ Interactive OpenAPI documentation is available at `/docs` when the server is run
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/<your-username>/Homio-agent.git
-cd Homio-agent
+git clone https://github.com/LOGITHP/Homio-Grounded-Agent.git
+cd Homio-Grounded-Agent
 
 # 2. Install runtime and dev dependencies
 uv sync --extra dev
