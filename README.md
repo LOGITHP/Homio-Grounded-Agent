@@ -4,6 +4,10 @@
 
 Homio Agent is a multi-agent research and verification system built with Python, FastAPI, and Pydantic V2. A schema-gated Planner decomposes technical or policy questions into scoped sub-tasks, Researcher workers retrieve evidence through a metered and cached tool layer into deduplicated Shared Memory, a Synthesizer writes a report with inline `[S1]` citations, and a Grounding Auditor verifies every sentence against stored source quotes before final delivery.
 
+## Demo
+
+- **[Watch the Homio Agent Demo Video (Audio + Closed Captions)](https://drive.google.com/file/d/1l4JPRxCi_hVJPuNJN9IPKRc12haLP16e/view?usp=drivesdk)** — End-to-end walkthrough showing live SSE task execution, canonical URL/quote deduplication, Planner Schema Gate retry recovery, Grounding Auditor sentence scoring (`ok`, `uncited`, `unknown_id`, `unsupported`), per-agent budget tracking, and Live LLM/Ollama configuration.
+
 ---
 
 ## Problem Statement
